@@ -1,0 +1,11 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://postgres:5432/vaultflow
+
+gateway:
+  routes:
+    file-service: http://file-service:8081
+    batch-service: http://batch-service:8082
+    antivirus-service: http://antivirus-service:8083
+    notification-service: http://notification-service:8084
+

@@ -1,0 +1,13 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://postgres:5432/vaultflow
+  kafka:
+    bootstrap-servers: kafka:9092
+  servlet:
+    multipart:
+      max-file-size: 500MB
+      max-request-size: 500MB
+
+minio:
+  endpoint: http://minio:9000
+

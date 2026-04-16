@@ -1,0 +1,12 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://postgres:5432/vaultflow
+  kafka:
+    bootstrap-servers: kafka:9092
+
+clamav:
+  host: clamav
+
+minio:
+  endpoint: http://minio:9000
+

@@ -1,0 +1,39 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: api-gateway
+  threads:
+    virtual:
+      enabled: true
+  servlet:
+    multipart:
+      enabled: false
+  datasource:
+    url: jdbc:postgresql://localhost:5432/vaultflow
+    username: vaultflow
+    password: vaultflow_secret
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        default_schema: gateway
+    open-in-view: false
+
+jwt:
+  secret: ${JWT_SECRET:VaultFlowSuperSecretKeyForJWTTokenGeneration2026!MustBe256BitsLong}
+  expiration-ms: ${JWT_EXPIRATION_MS:86400000}
+
+gateway:
+  routes:
+    file-service: http://localhost:8081
+    batch-service: http://localhost:8082
+    antivirus-service: http://localhost:8083
+    notification-service: http://localhost:8084
+
+logging:
+  level:
+    com.vaultflow: DEBUG
+
