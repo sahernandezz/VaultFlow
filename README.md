@@ -2,19 +2,80 @@
 
 Una plataforma distribuida de gestión de archivos diseñada como un **Drive interno organizacional**. Incluye **organización por carpetas**, **uso compartido de archivos**, **perfiles de usuario**, **papelera de reciclaje/restauración**, **escaneo antivirus**, **procesamiento por lotes (batch)** y **almacenamiento de objetos compatible con S3**. Construida con arquitectura de microservicios y completamente dockerizada.
 
-## Arquitectura
+## Arquitectura del Sistema (C4 — Contenedores)
 
 ```
-Upload → API Gateway (JWT) → File Service (Hilos Virtuales)
-       → MinIO [quarantine/] → Kafka: file.uploaded
-       → Antivirus Service → Escaneo ClamAV
-         ├── CLEAN   → MinIO [files/] → Kafka: file.clean → SSE push ✅
-         └── INFECTED → MinIO [deleted] → Kafka: file.infected → SSE push 🚨
+┌─────────────────────────────────────────────────────────────────────────────────┐
+│                                                                                 │
+│                              👤 Usuario                                         │
+│                              [Persona]                                          │
+│                         Gestiona archivos en la nube                            │
+│                                  │                                              │
+│                                  │ HTTPS :4200                                  │
+│                                  ▼                                              │
+│  ┌───────────────────────────────────────────────────────────────────────────┐   │
+│  │                        VaultFlow System                                   │   │
+│  │                                                                           │   │
+│  │   ┌─────────────────────────────────────────────────────────────────┐     │   │
+│  │   │                    FRONTEND                                     │     │   │
+│  │   │                                                                 │     │   │
+│  │   │   ┌─────────────┐         ┌─────────────────────────────┐      │     │   │
+│  │   │   │   Nginx     │ static  │  Angular 21 SPA             │      │     │   │
+│  │   │   │   Reverse   │────────►│  Tailwind 4 · i18n          │      │     │   │
+│  │   │   │   Proxy     │         │  SSE · Responsive           │      │     │   │
+│  │   │   └──────┬──────┘         └─────────────────────────────┘      │     │   │
+│  │   │          │ /api/*                                               │     │   │
+│  │   └──────────┼──────────────────────────────────────────────────────┘     │   │
+│  │              ▼                                                            │   │
+│  │   ┌──────────────────────────────────────────────────────────────────┐    │   │
+│  │   │                 MICROSERVICIOS  [Spring Boot 3.4 · Java 21]      │    │   │
+│  │   │                                                                  │    │   │
+│  │   │  ┌────────────────┐  SSE proxy  ┌────────────────────┐          │    │   │
+│  │   │  │ 🔐 API Gateway │────────────►│ 🔔 Notification    │          │    │   │
+│  │   │  │ :8080          │             │    Service :8084    │          │    │   │
+│  │   │  │ JWT · BCrypt   │             │ Server-Sent Events │          │    │   │
+│  │   │  │ RBAC ROOT/USER │             └─────────┬──────────┘          │    │   │
+│  │   │  └───┬────────┬───┘                       │ consume             │    │   │
+│  │   │      │REST    │REST                       │                     │    │   │
+│  │   │      ▼        ▼                           │                     │    │   │
+│  │   │  ┌────────┐ ┌───────────┐                 │                     │    │   │
+│  │   │  │📁 File │ │📊 Batch   │                 │                     │    │   │
+│  │   │  │Service │ │Service    │                 │                     │    │   │
+│  │   │  │:8081   │ │:8082      │   ┌─────────────┤                     │    │   │
+│  │   │  │Upload  │ │Reportes   │   │ 🛡️ Antivirus│                     │    │   │
+│  │   │  │Share   │ │PDF iText  │   │ Service     │                     │    │   │
+│  │   │  │Trash   │ │           │   │ :8083       │                     │    │   │
+│  │   │  │Folders │ │           │   │ ClamAV scan │                     │    │   │
+│  │   │  │Quarant.│ │           │   │ ZIP cifrado │                     │    │   │
+│  │   │  └┬──┬──┬─┘ └─┬─────┬──┘   └──┬──┬───────┘                     │    │   │
+│  │   │   │  │  │      │     │         │  │                             │    │   │
+│  │   └───┼──┼──┼──────┼─────┼─────────┼──┼─────────────────────────────┘    │   │
+│  │       │  │  │      │     │         │  │                                  │   │
+│  │   ┌───┼──┼──┼──────┼─────┼─────────┼──┼─────────────────────────────┐    │   │
+│  │   │   │  │  │  INFRAESTRUCTURA     │  │                             │    │   │
+│  │   │   │  │  │      │     │         │  │                             │    │   │
+│  │   │   ▼  │  ▼      ▼     ▼         ▼  ▼                             │    │   │
+│  │   │ ┌────┴────┐ ┌────────────┐ ┌────────────┐ ┌──────────┐         │    │   │
+│  │   │ │🐘 PG 16 │ │💾 MinIO    │ │📨 Kafka    │ │🦠 ClamAV │         │    │   │
+│  │   │ │ :5432   │ │  :9000     │ │  :9092     │ │  :3310   │         │    │   │
+│  │   │ │         │ │            │ │  KRaft     │ │          │         │    │   │
+│  │   │ │ gateway │ │ files      │ │            │ │ Escaneo  │         │    │   │
+│  │   │ │file_svc │ │ quarantine │ │file.upload.│ │ malware  │         │    │   │
+│  │   │ │ batch   │ │ reports    │ │file.clean  │ │          │         │    │   │
+│  │   │ │         │ │ thumbnails │ │file.infect.│ │          │         │    │   │
+│  │   │ └─────────┘ └────────────┘ └────────────┘ └──────────┘         │    │   │
+│  │   │              [Contenedor]   [Contenedor]   [Contenedor]         │    │   │
+│  │   └─────────────────────────────────────────────────────────────────┘    │   │
+│  │                                                                          │   │
+│  └──────────────────────────────────────────────────────────────────────────┘   │
+│                              🐳 Docker Compose                                  │
+└─────────────────────────────────────────────────────────────────────────────────┘
 
-Sharing → File Service → tabla file_shares → Vista 'Compartido conmigo'
-Folders → File Service → tabla folders → Jerarquía anidada + arrastrar y soltar
-Trash   → File Service → soft delete → restaurar o eliminar permanentemente
-Profile → API Gateway  → gestión de usuarios → cambio de contraseña, actualizar correo
+Flujo de subida:
+  Usuario → Nginx → API Gateway (JWT) → File Service → MinIO [quarantine/]
+    → Kafka [file.uploaded] → Antivirus Service → ClamAV
+      ├─ CLEAN    → MinIO [files/]              → Kafka [file.clean]    → SSE ✅
+      └─ INFECTED → ZIP cifrado [quarantine/]   → Kafka [file.infected] → SSE 🚨
 ```
 
 ## Tecnologías Utilizadas
