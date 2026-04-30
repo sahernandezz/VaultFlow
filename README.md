@@ -1,5 +1,7 @@
 # 🔐 VaultFlow — Plataforma Empresarial de Gestión de Archivos
 
+[![License: CC BY-NC 4.0](https://img.shields.io/badge/License-CC%20BY--NC%204.0-lightgrey.svg)](./LICENSE)
+
 Una plataforma distribuida de gestión de archivos diseñada como un **Drive interno organizacional**. Incluye **organización por carpetas**, **uso compartido de archivos**, **perfiles de usuario**, **papelera de reciclaje/restauración**, **escaneo antivirus**, **procesamiento por lotes (batch)** y **almacenamiento de objetos compatible con S3**. Construida con arquitectura de microservicios y completamente dockerizada.
 
 ## Arquitectura del Sistema (C4 — Contenedores)
